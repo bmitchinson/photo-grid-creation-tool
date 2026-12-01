@@ -4,7 +4,7 @@
 
   type Photo = { url: string; image: HTMLImageElement | HTMLCanvasElement; original: HTMLImageElement; turns: number; date: string; dateVisible?: boolean; name: string; x: number; y: number; zoom: number };
   let photos: (Photo | null)[] = $state([null, null, null, null]);
-  let layout: 'grid' | 'three' | 'stack' = $state('grid');
+  let layout: 'grid' | 'three' | 'stack' | 'single' = $state('grid');
   let selected = $state(2);
   let rotated = $state(true);
   let showDates = $state(false);
@@ -14,12 +14,12 @@
   let input: HTMLInputElement;
   let stage: HTMLDivElement;
   let drag: { index: number; x: number; y: number; startX: number; startY: number; width: number; height: number } | null = null;
-  let count = $derived(layout === 'grid' ? 4 : layout === 'three' ? 3 : 2);
+  let count = $derived(layout === 'grid' ? 4 : layout === 'three' ? 3 : layout === 'stack' ? 2 : 1);
   let current = $derived(photos[selected]);
   let ready = $derived(photos.slice(0, count).every(Boolean));
   let visualOrder = $derived(Array.from({ length: count }, (_, index) => index).sort((a, b) => photoNumber(a) - photoNumber(b)));
   function photoNumber(index: number) {
-    if (!rotated) return index + 1;
+    if (!rotated || layout === 'single') return index + 1;
     return layout === 'grid' ? [2, 4, 1, 3][index] : layout === 'three' ? [2, 3, 1][index] : 2 - index;
   }
 
@@ -72,7 +72,7 @@
     } catch (e) { error = `Couldn't open ${files[loaded]?.name ?? 'that photo'}. Try a JPEG or PNG instead.`; console.error(e); }
     finally { busy = false; }
   }
-  function setLayout(value: 'grid' | 'three' | 'stack') { layout = value; if (selected >= (value === 'grid' ? 4 : value === 'three' ? 3 : 2)) selected = -1; }
+  function setLayout(value: 'grid' | 'three' | 'stack' | 'single') { layout = value; if (selected >= (value === 'grid' ? 4 : value === 'three' ? 3 : value === 'stack' ? 2 : 1)) selected = -1; }
   function select(index: number) { if (dragged) { dragged = false; selected = index; return; } selected = selected === index ? -1 : index; }
   function rotate() {
     rotated = !rotated;
@@ -113,7 +113,8 @@
     if (!drag) return;
     const photo = photos[drag.index]; if (!photo) return;
     if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > 3) { dragged = true; selected = drag.index; }
-    const r = cropRect(photoWidth(photo), photoHeight(photo), cellBounds(layout, drag.index).width, 900, photo.zoom, drag.startX, drag.startY);
+    const cell = cellBounds(layout, drag.index);
+    const r = cropRect(photoWidth(photo), photoHeight(photo), cell.width, cell.height, photo.zoom, drag.startX, drag.startY);
     const extraX = photoWidth(photo) - r.width;
     const extraY = photoHeight(photo) - r.height;
     const dx = rotated ? event.clientY - drag.y : event.clientX - drag.x;
@@ -122,8 +123,8 @@
     photo.y = extraY ? clamp(drag.startY - dy / drag.height * r.height / extraY, 0, 1) : .5;
   }
   function imageStyle(photo: Photo, index: number) {
-    const w = cellBounds(layout, index).width;
-    const r = cropRect(photoWidth(photo), photoHeight(photo), w, 900, photo.zoom, photo.x, photo.y);
+    const cell = cellBounds(layout, index);
+    const r = cropRect(photoWidth(photo), photoHeight(photo), cell.width, cell.height, photo.zoom, photo.x, photo.y);
     return `width:${photoWidth(photo) / r.width * 100}%;height:${photoHeight(photo) / r.height * 100}%;left:${-r.x / r.width * 100}%;top:${-r.y / r.height * 100}%`;
   }
   function showCanvas(node: HTMLCanvasElement, source: HTMLCanvasElement) {
@@ -181,7 +182,7 @@
     <div class="workspace">
       <section class="preview-section" aria-label="Print preview">
         <div class="preview-heading"><span>print preview</span><span>{rotated ? '1800 × 1200' : '1200 × 1800'} px</span></div>
-        <div class:rotated class="stage-frame"><div class:stack={layout === 'stack'} class:three={layout === 'three'} class="stage" bind:this={stage}>
+        <div class:rotated class="stage-frame"><div class:stack={layout === 'stack'} class:three={layout === 'three'} class:single={layout === 'single'} class="stage" bind:this={stage}>
           {#each Array(count) as _, i}
             <div class:selected={selected === i && !!photos[i]} class="cell" role="group" aria-label={`Photo ${photoNumber(i)}`} onpointerdown={(e) => startDrag(e, i)} onpointermove={moveDrag} onpointerup={() => drag = null} onpointercancel={() => drag = null}>
               {#if photos[i]}
@@ -194,14 +195,14 @@
           {/each}
           <div class="guide left"></div><div class="guide right"></div>
         </div>
-          <div class:stacked={layout === 'stack'} class:three={layout === 'three'} class:landscape={rotated} class="date-overlay" aria-hidden="true">{#each visualOrder as index}<div class="date-cell">{#if photos[index]?.date && (photos[index]?.dateVisible ?? showDates)}<span class="date-stamp" style={dateStyle(index)}>{formatDate(photos[index]!.date)}</span>{/if}</div>{/each}</div>
+          <div class:stacked={layout === 'stack'} class:three={layout === 'three'} class:landscape={rotated} class:single={layout === 'single'} class="date-overlay" aria-hidden="true">{#each visualOrder as index}<div class="date-cell">{#if photos[index]?.date && (photos[index]?.dateVisible ?? showDates)}<span class="date-stamp" style={dateStyle(index)}>{formatDate(photos[index]!.date)}</span>{/if}</div>{/each}</div>
         </div>
         <div class="control-block image-controls" class:disabled={!current}><h2>photo controls{current ? ` · photo ${photoNumber(selected)}` : ''}</h2>{#if current}<label for="zoom">photo {photoNumber(selected)} zoom <span>{current.zoom.toFixed(1)}×</span></label><input id="zoom" type="range" min="1" max="4" step="0.01" bind:value={current.zoom} /><button class="text-button" onclick={() => { if (current) { current.zoom = 1; current.x = .5; current.y = .5; } }}>reset crop</button> <button class="text-button rotate-photo" onclick={rotatePhoto}>↻ rotate photo</button><label class="date-label" for="photo-date">photo date</label><input id="photo-date" type="date" bind:value={current.date} /><label class="date-toggle photo-date-toggle"><input type="checkbox" checked={current.dateVisible ?? showDates} onchange={(event) => { if (current) current.dateVisible = event.currentTarget.checked; }} /> override grid setting: show date</label>{#if current.dateVisible !== undefined}<button class="text-button" onclick={() => { if (current) current.dateVisible = undefined; }}>use grid setting</button>{/if}<p class="hint">Leave blank to omit the date for this photo.</p>{:else}<fieldset disabled><label for="zoom-disabled">zoom</label><input id="zoom-disabled" type="range" /><button class="text-button" type="button">reset crop</button> <button class="text-button rotate-photo" type="button">↻ rotate photo</button><label class="date-label" for="date-disabled">photo date</label><input id="date-disabled" type="date" /><label class="date-toggle photo-date-toggle"><input type="checkbox" /> override grid setting: show date</label></fieldset><p class="hint">Select a photo to adjust it.</p>{/if}</div>
         <p class="guide-note"><span></span> Red dotted lines show the variable print edge.</p>
       </section>
       <section class="controls" aria-label="Photo controls">
-        <div class="control-block"><h2>1. choose a layout</h2><div class="layout-buttons"><button class:active={layout === 'grid'} onclick={() => setLayout('grid')}>4 photos <small>2 × 2</small></button><button class:active={layout === 'three'} onclick={() => setLayout('three')}>3 photos <small>mixed</small></button><button class:active={layout === 'stack'} onclick={() => setLayout('stack')}>2 photos <small>stacked</small></button></div><button class="outline" onclick={rotate}>↻ {rotated ? 'rotate back to portrait' : 'rotate print to landscape'}</button></div>
-        <div class="control-block"><h2>2. add your photos</h2><p>Choose up to {count} photos. JPEG, PNG and HEIC are welcome.</p><input bind:this={input} type="file" accept="image/*,.heic,.heif" multiple onchange={choose} hidden /><button class="outline" onclick={() => { if (selected < 0) selected = visualOrder[0]; input.click(); }} disabled={busy}>{busy ? 'opening photos…' : current ? `replace photo ${photoNumber(selected)}` : 'choose photos'}</button><p class="hint">Select a photo in the preview to edit it. Drag to reposition.</p></div>
+        <div class="control-block"><h2>1. choose a layout</h2><div class="layout-buttons"><button class:active={layout === 'grid'} onclick={() => setLayout('grid')}>4 photos <small>2 × 2</small></button><button class:active={layout === 'three'} onclick={() => setLayout('three')}>3 photos <small>mixed</small></button><button class:active={layout === 'stack'} onclick={() => setLayout('stack')}>2 photos <small>stacked</small></button><button class:active={layout === 'single'} onclick={() => setLayout('single')}>1 photo <small>4 × 6</small></button></div><button class="outline" onclick={rotate}>↻ {rotated ? 'rotate back to portrait' : 'rotate print to landscape'}</button></div>
+        <div class="control-block"><h2>2. add your photos</h2><p>{count === 1 ? 'Choose one photo.' : `Choose up to ${count} photos.`} JPEG, PNG and HEIC are welcome.</p><input bind:this={input} type="file" accept="image/*,.heic,.heif" multiple onchange={choose} hidden /><button class="outline" onclick={() => { if (selected < 0) selected = visualOrder[0]; input.click(); }} disabled={busy}>{busy ? 'opening photos…' : current ? `replace photo ${photoNumber(selected)}` : 'choose photos'}</button><p class="hint">Select a photo in the preview to edit it. Drag to reposition.</p></div>
         <div class="control-block"><h2>print options</h2><label class="date-toggle"><input type="checkbox" bind:checked={showDates} /> show photo dates</label><p class="hint">Dates come from photo metadata when available. Select a photo to change its date.</p></div>
         <div class="control-block"><h2>3. save your print</h2><button class="download" disabled={!ready || busy} onclick={download}>download image ↓</button><p class="hint">Your photos stay on your device.</p></div>
         {#if error}<p class="error" role="alert">{error}</p>{/if}

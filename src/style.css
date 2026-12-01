@@ -12,3 +12,4 @@
 .stage.three .cell:nth-child(3){grid-column:span 2}.date-overlay.three:not(.landscape) .date-cell:nth-child(3){grid-column:span 2}.date-overlay.three.landscape .date-cell:first-child{grid-row:span 2}.layout-buttons button{min-width:0;padding-left:10px;padding-right:10px}
 
 .photo-date-toggle{margin:12px 0 6px;font-size:15px}
+.stage.single,.date-overlay.single{grid-template-columns:1fr;grid-template-rows:1fr}@media(max-width:420px){.layout-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}

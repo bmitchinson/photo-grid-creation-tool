@@ -1,6 +1,6 @@
 # 📷 Photo Formatter - [Visit the site](https://bmitchinson.github.io/photo-grid-creation-tool/)
 
-Arrange two, three, or four photos into a print-ready grid. Adjust each crop and download the result as a JPEG in portrait or landscape. The preview shows the variable print edges for Canon SELPHY printers.
+Arrange one, two, three, or four photos into a print-ready image. Adjust each crop and download the result as a JPEG in portrait or landscape. The preview shows the variable print edges for Canon SELPHY printers.
 
 <img src="docs/screenshot.png" alt="Photo formatter with a sample image in the two-photo layout" width="70%">
 

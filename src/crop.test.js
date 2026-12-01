@@ -31,3 +31,11 @@ test('date margins align the lower three-photo stamps and clear the right guide'
   assert.equal(upperRight.right, 75);
   assert.equal(large.right, 900 * 0.054);
 });
+
+test('single-photo layout fills the entire output in either orientation', async () => {
+  const { cellBounds, visualBounds, dateMargins } = await import('./crop.js');
+  assert.deepEqual(cellBounds('single', 0), { x: 0, y: 0, width: 1200, height: 1800 });
+  assert.deepEqual(visualBounds('single', 0, true), { x: 0, y: 0, width: 1800, height: 1200 });
+  assert.ok(dateMargins('single', 0, true).right >= 75);
+  assert.deepEqual(cropRect(1200, 1800, 1200, 1800), { x: 0, y: 0, width: 1200, height: 1800 });
+});

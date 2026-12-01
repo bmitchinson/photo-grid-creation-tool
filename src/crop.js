@@ -14,6 +14,7 @@ export function formatDate(date) {
 
 /** Cell bounds in the unrotated 1200 x 1800 composition. */
 export function cellBounds(layout, index) {
+  if (layout === 'single') return { x: 0, y: 0, width: 1200, height: 1800 };
   if (layout === 'stack') return { x: 0, y: index * 900, width: 1200, height: 900 };
   if (layout === 'three' && index === 2) return { x: 0, y: 900, width: 1200, height: 900 };
   return { x: (index % 2) * 600, y: Math.floor(index / 2) * 900, width: 600, height: 900 };
